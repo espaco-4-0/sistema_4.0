@@ -1,4 +1,6 @@
 import { importUsers, importUsersSchema } from "@/src/infra/modules/users/user-import.service";
+import { ForbiddenError, UnauthorizedError, ValidationError } from "@/src/lib/errors/AppError";
+import { handleError } from "@/src/lib/errors/errorHandler";
 import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -8,33 +10,25 @@ export async function POST(req: NextRequest) {
     try {
         const session = await getServerSession(authOptions);
         if (!session) {
-            return NextResponse.json({ message: "Não autenticado" }, { status: 401 });
+            throw new UnauthorizedError("Não autenticado");
         }
 
         if (session.user.role !== "ADMIN") {
-            return NextResponse.json({ message: "Apenas admins podem importar usuários" }, { status: 403 });
+            throw new ForbiddenError("Apenas admins podem importar usuários");
         }
 
         let body: unknown;
         try {
             body = await req.json();
         } catch {
-            return NextResponse.json({ message: "Body inválido" }, { status: 400 });
+            throw new ValidationError("Body inválido");
         }
 
-        const parsed = importUsersSchema.safeParse(body);
-        if (!parsed.success) {
-            return NextResponse.json(
-                { message: "Dados inválidos", errors: parsed.error.flatten().fieldErrors },
-                { status: 422 }
-            );
-        }
-
-        const result = await importUsers(parsed.data.usuarios);
+        const parsed = importUsersSchema.parse(body);
+        const result = await importUsers(parsed.usuarios);
 
         return NextResponse.json(result, { status: 200 });
     } catch (error) {
-        console.error("[POST /api/users/import]", error);
-        return NextResponse.json({ message: "Erro interno" }, { status: 500 });
+        return handleError(error);
     }
 }
