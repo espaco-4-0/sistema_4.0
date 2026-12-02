@@ -13,7 +13,7 @@ vi.mock("@/src/infra/data/prisma", () => ({
 }));
 
 vi.mock("@/lib/cache", () => ({
-    rememberCache: vi.fn(async (key, userId, callback, ttl) => {
+    rememberCache: vi.fn(async (_key, _userId, callback) => {
         return await callback();
     }),
 }));

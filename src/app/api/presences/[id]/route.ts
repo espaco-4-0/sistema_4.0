@@ -1,13 +1,8 @@
 import { authOptions } from "@/src/app/api/auth/[...nextauth]/route";
-import { awardForEvent } from "@/src/infra/modules/gamification/rules.service";
 import { updatePresenceSchema } from "@/src/infra/modules/presences/[id]/presence-id.schema";
-import {
-    buildPresenceUpdateData,
-    findUserPresenceById,
-    updatePresenceById,
-} from "@/src/infra/modules/presences/[id]/presence-id.service";
-import { getErrorMessage, getRequestInfo } from "@/src/ui/lib/errors";
-import { logger } from "@/src/ui/lib/logger";
+import { updateUserPresenceSituation } from "@/src/infra/modules/presences/[id]/presence-id.service";
+import { UnauthorizedError, ValidationError } from "@/src/lib/errors/AppError";
+import { handleError } from "@/src/lib/errors/errorHandler";
 import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -16,51 +11,29 @@ type RouteParams = {
 };
 
 export async function PATCH(request: NextRequest, { params }: RouteParams) {
-    const session = await getServerSession(authOptions);
-    const userId = session?.user?.id;
-
-    if (!userId) {
-        return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
-    }
-
-    const { id } = await params;
-    if (!id) {
-        return NextResponse.json({ message: "ID invalido" }, { status: 400 });
-    }
-
-    let body: unknown;
     try {
-        body = await request.json();
-    } catch {
-        return NextResponse.json({ message: "Body invalido" }, { status: 400 });
-    }
-
-    const validated = updatePresenceSchema.safeParse(body);
-    if (!validated.success) {
-        return NextResponse.json({ message: validated.error.issues[0]?.message ?? "Dados invalidos" }, { status: 400 });
-    }
-
-    const { situation } = validated.data;
-
-    try {
-        const current = await findUserPresenceById(id, userId);
-
-        if (!current) {
-            return NextResponse.json({ message: "Presenca nao encontrada" }, { status: 404 });
+        const session = await getServerSession(authOptions);
+        if (!session?.user?.id) {
+            throw new UnauthorizedError("Não autenticado");
         }
 
-        const updateData = buildPresenceUpdateData(situation);
+        const { id } = await params;
+        if (!id) {
+            throw new ValidationError("ID inválido");
+        }
 
-        const updated = await updatePresenceById(id, updateData);
+        let body: unknown;
+        try {
+            body = await request.json();
+        } catch {
+            throw new ValidationError("Body inválido");
+        }
 
-        // Só a confirmação pontua; marcar falta ou voltar para pendente não.
-        const gamification =
-            situation === "confirmed" ? await awardForEvent(updated.userId, "PRESENCE_CONFIRMED") : null;
+        const { situation } = updatePresenceSchema.parse(body);
+        const { data, gamification } = await updateUserPresenceSituation(id, session.user.id, situation);
 
-        return NextResponse.json({ message: "Presenca atualizada com sucesso", data: updated, gamification });
-    } catch (err) {
-        const errorMessage = getErrorMessage(err);
-        logger.error({ err, route: getRequestInfo(request) }, errorMessage);
-        return NextResponse.json({ message: "Erro interno do servidor" }, { status: 500 });
+        return NextResponse.json({ message: "Presenca atualizada com sucesso", data, gamification });
+    } catch (error) {
+        return handleError(error);
     }
 }

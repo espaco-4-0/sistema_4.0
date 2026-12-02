@@ -1,8 +1,15 @@
 import { invalidateCacheNamespace } from "@/lib/cache";
 import { prisma } from "@/src/infra/data/prisma";
+import { awardForEvent } from "@/src/infra/modules/gamification/rules.service";
+import { NotFoundError, ValidationError } from "@/src/lib/errors/AppError";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { buildPresenceUpdateData, findUserPresenceById, updatePresenceById } from "./presence-id.service";
+import {
+    buildPresenceUpdateData,
+    findUserPresenceById,
+    updatePresenceById,
+    updateUserPresenceSituation,
+} from "./presence-id.service";
 
 vi.mock("@/src/infra/data/prisma", () => ({
     prisma: {
@@ -17,6 +24,10 @@ vi.mock("@/lib/cache", () => ({
     invalidateCacheNamespace: vi.fn(),
 }));
 
+vi.mock("@/src/infra/modules/gamification/rules.service", () => ({
+    awardForEvent: vi.fn(),
+}));
+
 describe("Presence Service", () => {
     const mockPresenceId = "presence-123";
     const mockUserId = "user-123";
@@ -27,7 +38,7 @@ describe("Presence Service", () => {
 
     describe("findUserPresenceById", () => {
         it("deve retornar TRUE se a presença for encontrada para o usuário", async () => {
-            vi.mocked(prisma.presence.findFirst).mockResolvedValue({ id: mockPresenceId } as any);
+            vi.mocked(prisma.presence.findFirst).mockResolvedValue({ id: mockPresenceId } as never);
 
             const result = await findUserPresenceById(mockPresenceId, mockUserId);
 
@@ -92,7 +103,7 @@ describe("Presence Service", () => {
                 lessonId: "aula-456",
             };
 
-            vi.mocked(prisma.presence.update).mockResolvedValue(mockUpdatedPresence as any);
+            vi.mocked(prisma.presence.update).mockResolvedValue(mockUpdatedPresence as never);
 
             const result = await updatePresenceById(mockPresenceId, mockUpdateData);
 
@@ -106,6 +117,93 @@ describe("Presence Service", () => {
             expect(invalidateCacheNamespace).toHaveBeenCalledWith("presences:me");
 
             expect(result).toEqual(mockUpdatedPresence);
+        });
+    });
+
+    describe("updateUserPresenceSituation", () => {
+        it("deve lançar ValidationError quando o id for vazio", async () => {
+            await expect(updateUserPresenceSituation("", mockUserId, "confirmed")).rejects.toThrow(ValidationError);
+
+            expect(prisma.presence.findFirst).not.toHaveBeenCalled();
+            expect(prisma.presence.update).not.toHaveBeenCalled();
+            expect(awardForEvent).not.toHaveBeenCalled();
+        });
+
+        it("deve lançar NotFoundError quando a presença não existir para o usuário", async () => {
+            vi.mocked(prisma.presence.findFirst).mockResolvedValue(null);
+
+            await expect(updateUserPresenceSituation(mockPresenceId, mockUserId, "confirmed")).rejects.toThrow(
+                NotFoundError
+            );
+
+            expect(prisma.presence.update).not.toHaveBeenCalled();
+            expect(awardForEvent).not.toHaveBeenCalled();
+        });
+
+        it("deve atualizar a presença e chamar awardForEvent quando situation for 'confirmed'", async () => {
+            const mockUpdatedPresence = {
+                id: mockPresenceId,
+                confirmed: true,
+                confirmedAt: new Date(),
+                userId: mockUserId,
+                lessonId: "aula-456",
+            };
+            const mockGamification = { applied: true, xp: 10, points: 5, badges: [] };
+
+            vi.mocked(prisma.presence.findFirst).mockResolvedValue({ id: mockPresenceId } as never);
+            vi.mocked(prisma.presence.update).mockResolvedValue(mockUpdatedPresence as never);
+            vi.mocked(awardForEvent).mockResolvedValue(mockGamification);
+
+            const result = await updateUserPresenceSituation(mockPresenceId, mockUserId, "confirmed");
+
+            expect(awardForEvent).toHaveBeenCalledTimes(1);
+            expect(awardForEvent).toHaveBeenCalledWith(mockUserId, "PRESENCE_CONFIRMED");
+            expect(result).toEqual({
+                data: mockUpdatedPresence,
+                gamification: mockGamification,
+            });
+        });
+
+        it("deve atualizar a presença sem chamar awardForEvent quando situation for 'absent'", async () => {
+            const mockUpdatedPresence = {
+                id: mockPresenceId,
+                confirmed: false,
+                confirmedAt: new Date(),
+                userId: mockUserId,
+                lessonId: "aula-456",
+            };
+
+            vi.mocked(prisma.presence.findFirst).mockResolvedValue({ id: mockPresenceId } as never);
+            vi.mocked(prisma.presence.update).mockResolvedValue(mockUpdatedPresence as never);
+
+            const result = await updateUserPresenceSituation(mockPresenceId, mockUserId, "absent");
+
+            expect(awardForEvent).not.toHaveBeenCalled();
+            expect(result).toEqual({
+                data: mockUpdatedPresence,
+                gamification: null,
+            });
+        });
+
+        it("deve atualizar a presença sem chamar awardForEvent quando situation for 'pending'", async () => {
+            const mockUpdatedPresence = {
+                id: mockPresenceId,
+                confirmed: false,
+                confirmedAt: null,
+                userId: mockUserId,
+                lessonId: "aula-456",
+            };
+
+            vi.mocked(prisma.presence.findFirst).mockResolvedValue({ id: mockPresenceId } as never);
+            vi.mocked(prisma.presence.update).mockResolvedValue(mockUpdatedPresence as never);
+
+            const result = await updateUserPresenceSituation(mockPresenceId, mockUserId, "pending");
+
+            expect(awardForEvent).not.toHaveBeenCalled();
+            expect(result).toEqual({
+                data: mockUpdatedPresence,
+                gamification: null,
+            });
         });
     });
 });
