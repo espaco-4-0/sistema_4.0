@@ -1,5 +1,6 @@
 import { invalidateCacheNamespace, rememberCache } from "@/lib/cache";
 import { Prisma } from "@/src/generated/prisma/client";
+import { ConflictError } from "@/src/lib/errors/AppError";
 import bcrypt from "bcryptjs";
 
 import { prisma } from "../../data/prisma";
@@ -86,27 +87,42 @@ export async function listUsers(filter: ListUsersFilter): Promise<ListUsersResul
 export async function createUser(data: CreateUserPayload): Promise<PublicUser> {
     const hashedPassword = await bcrypt.hash(data.senha, SALT_ROUNDS);
 
-    const user = await prisma.user.create({
-        data: {
-            fullName: data.nomeCompleto,
-            email: data.email,
-            password: hashedPassword,
-            birthDate: new Date(data.dataNascimento),
-            phone: data.telefone,
-            race: data.raca,
-            education: data.educacao,
-            ifalAffiliation: data.ifalAfiliacao,
-            disability: data.deficiencia ?? null,
-            specialNeed: data.necessidadeEspecial ?? null,
-            role: data.role ?? "VISITOR",
-            isActive: data.ativo ?? true,
-        },
-        select: USER_PUBLIC_SELECT,
-    });
+    try {
+        const user = await prisma.user.create({
+            data: {
+                fullName: data.nomeCompleto,
+                email: data.email,
+                password: hashedPassword,
+                birthDate: new Date(data.dataNascimento),
+                phone: data.telefone,
+                race: data.raca,
+                education: data.educacao,
+                ifalAffiliation: data.ifalAfiliacao,
+                disability: data.deficiencia ?? null,
+                specialNeed: data.necessidadeEspecial ?? null,
+                role: data.role ?? "VISITOR",
+                isActive: data.ativo ?? true,
+            },
+            select: USER_PUBLIC_SELECT,
+        });
 
-    await invalidateCacheNamespace("users:list");
+        await invalidateCacheNamespace("users:list");
 
-    return user;
+        return user;
+    } catch (err) {
+        if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+            throw new ConflictError("Email já cadastrado");
+        }
+        throw err;
+    }
+}
+
+export async function registerAdminUser(data: CreateUserPayload): Promise<PublicUser> {
+    if (await emailExists(data.email)) {
+        throw new ConflictError("Email já cadastrado");
+    }
+
+    return await createUser(data);
 }
 
 export async function emailExists(email: string): Promise<boolean> {

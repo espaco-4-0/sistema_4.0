@@ -1,8 +1,10 @@
+import { Prisma } from "@/src/generated/prisma/client";
 import { prisma } from "@/src/infra/data/prisma";
+import { ConflictError } from "@/src/lib/errors/AppError";
 import bcrypt from "bcryptjs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createUser, emailExists, listUsers } from "../users/user.service";
+import { createUser, emailExists, listUsers, registerAdminUser } from "../users/user.service";
 
 vi.mock("@/lib/cache", () => ({
     invalidateCacheNamespace: vi.fn(),
@@ -120,6 +122,39 @@ describe("user.service", () => {
                     data: expect.objectContaining({ isActive: true }),
                 })
             );
+        });
+
+        it("lança ConflictError quando Prisma lança P2002", async () => {
+            vi.mocked(bcrypt.hash).mockResolvedValueOnce("hashed_senha" as never);
+            vi.mocked(prisma.user.create).mockRejectedValueOnce(
+                new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
+                    code: "P2002",
+                    clientVersion: "test",
+                })
+            );
+
+            await expect(createUser(makeUserPayload())).rejects.toThrow(ConflictError);
+        });
+    });
+
+    describe("registerAdminUser()", () => {
+        it("lança ConflictError quando email já está cadastrado", async () => {
+            vi.mocked(prisma.user.findUnique).mockResolvedValueOnce({ id: "user-id-1" } as never);
+
+            await expect(registerAdminUser(makeUserPayload())).rejects.toThrow(ConflictError);
+            expect(prisma.user.create).not.toHaveBeenCalled();
+        });
+
+        it("cria e retorna usuário quando email é livre", async () => {
+            const publicUser = makePublicUser();
+            vi.mocked(prisma.user.findUnique).mockResolvedValueOnce(null as never);
+            vi.mocked(bcrypt.hash).mockResolvedValueOnce("hashed_senha" as never);
+            vi.mocked(prisma.user.create).mockResolvedValueOnce(publicUser as never);
+
+            const result = await registerAdminUser(makeUserPayload());
+
+            expect(result).toEqual(publicUser);
+            expect(prisma.user.create).toHaveBeenCalledTimes(1);
         });
     });
 

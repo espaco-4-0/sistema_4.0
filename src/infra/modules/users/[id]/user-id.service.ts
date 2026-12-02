@@ -1,6 +1,7 @@
 import { invalidateCacheNamespace } from "@/lib/cache";
 import { Prisma, User } from "@/src/generated/prisma/client";
 import { prisma } from "@/src/infra/data/prisma";
+import { ConflictError, NotFoundError, ValidationError } from "@/src/lib/errors/AppError";
 import bcrypt from "bcryptjs";
 
 import { PatchUserPayload } from "./user-id.schema";
@@ -41,33 +42,49 @@ export async function emailExistsForAnotherUser(id: string, email: string): Prom
 }
 
 export async function updateUserById(id: string, data: PatchUserPayload): Promise<UpdatedUser> {
+    if (!id || typeof id !== "string") {
+        throw new ValidationError("ID inválido");
+    }
+
     if (data.email) {
         const emailEmUso = await emailExistsForAnotherUser(id, data.email);
         if (emailEmUso) {
-            throw new Error("Este e-mail já está em uso por outro usuário.");
+            throw new ConflictError("Email já cadastrado");
         }
     }
 
     const hashedPassword = data.senha ? await bcrypt.hash(data.senha, SALT_ROUNDS) : undefined;
 
-    const updated = await prisma.user.update({
-        where: { id },
-        data: {
-            fullName: data.nomeCompleto,
-            email: data.email,
-            password: hashedPassword,
-            phone: data.telefone,
-            role: data.role,
-            isActive: data.ativo,
-            avatarUrl: data.avatarUrl,
-            disability: data.deficiencia,
-            specialNeed: data.necessidadeEspecial,
-        },
-        select: USER_UPDATE_SELECT,
-    });
+    try {
+        const updated = await prisma.user.update({
+            where: { id },
+            data: {
+                fullName: data.nomeCompleto,
+                email: data.email,
+                password: hashedPassword,
+                phone: data.telefone,
+                role: data.role,
+                isActive: data.ativo,
+                avatarUrl: data.avatarUrl,
+                disability: data.deficiencia,
+                specialNeed: data.necessidadeEspecial,
+            },
+            select: USER_UPDATE_SELECT,
+        });
 
-    await invalidateCacheNamespace("users:list");
-    await invalidateCacheNamespace("profile:me");
+        await invalidateCacheNamespace("users:list");
+        await invalidateCacheNamespace("profile:me");
 
-    return updated;
+        return updated;
+    } catch (err) {
+        if (isPrismaNotFoundError(err)) {
+            throw new NotFoundError("Usuário", id);
+        }
+
+        if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+            throw new ConflictError("Email já cadastrado");
+        }
+
+        throw err;
+    }
 }
