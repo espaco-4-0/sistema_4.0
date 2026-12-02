@@ -1,8 +1,12 @@
 import { invalidateCacheNamespace, rememberCache } from "@/lib/cache";
 import { Prisma } from "@/src/generated/prisma/client";
 import { prisma } from "@/src/infra/data/prisma";
+import { listEnabledResourcesForUser } from "@/src/infra/modules/courses/course-admin.service";
+import { COURSE_RESOURCES } from "@/src/infra/modules/courses/courses.schema";
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/src/lib/errors/AppError";
+import bcrypt from "bcryptjs";
 
-import { UpdateProfilePayload } from "./profile-me.schema";
+import { ChangePasswordPayload, UpdateProfilePayload } from "./profile-me.schema";
 
 const PROFILE_SELECT = {
     id: true,
@@ -80,4 +84,66 @@ export async function updateProfileById(userId: string, payload: UpdateProfilePa
     await invalidateCacheNamespace("users:list");
 
     return updated;
+}
+
+export async function getMyProfile(userId: string): Promise<ProfileData> {
+    const profile = await getProfileById(userId);
+    if (!profile) {
+        throw new NotFoundError("Usuário", userId);
+    }
+
+    return profile;
+}
+
+export async function updateMyProfile(userId: string, payload: UpdateProfilePayload): Promise<UpdatedProfileData> {
+    if (Object.keys(payload).length === 0) {
+        throw new ValidationError("Nenhum campo para atualizar");
+    }
+
+    if (payload.email) {
+        const existing = await emailExistsForAnotherProfile(userId, payload.email);
+        if (existing) {
+            throw new ConflictError("Email já cadastrado");
+        }
+    }
+
+    return await updateProfileById(userId, payload);
+}
+
+export async function changeMyPassword(userId: string, payload: ChangePasswordPayload): Promise<{ message: string }> {
+    const SALT_ROUNDS = 12;
+
+    const user = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { id: true, password: true },
+    });
+
+    if (!user) {
+        throw new NotFoundError("Usuário", userId);
+    }
+
+    const senhaConfere = await bcrypt.compare(payload.senhaAtual, user.password);
+    if (!senhaConfere) {
+        throw new ForbiddenError("Senha atual incorreta");
+    }
+
+    await prisma.user.update({
+        where: { id: user.id },
+        data: { password: await bcrypt.hash(payload.novaSenha, SALT_ROUNDS) },
+    });
+
+    return { message: "Senha alterada com sucesso" };
+}
+
+export async function getMyCourseAccess(userId: string) {
+    const enabled = await listEnabledResourcesForUser(userId);
+    const enabledSet = new Set<string>(enabled);
+
+    return {
+        enabled,
+        all: COURSE_RESOURCES.map((resource) => ({
+            recurso: resource,
+            liberado: enabledSet.has(resource),
+        })),
+    };
 }
