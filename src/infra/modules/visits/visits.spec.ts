@@ -35,9 +35,9 @@ vi.mock("@/src/infra/data/prisma", () => ({
     },
 }));
 
-vi.mock("@/src/lib/supabase-server", () => ({
-    uploadVisitDocument: vi.fn(),
-    getSignedDownloadUrl: vi.fn(),
+vi.mock("@/src/lib/storage/visit-documents", () => ({
+    saveVisitDocument: vi.fn(),
+    getVisitDocumentUrl: vi.fn(),
 }));
 
 vi.mock("@/src/lib/email", () => ({
@@ -49,7 +49,7 @@ vi.mock("@/src/lib/email", () => ({
 }));
 
 const { prisma } = await import("@/src/infra/data/prisma");
-const { uploadVisitDocument, getSignedDownloadUrl } = await import("@/src/lib/supabase-server");
+const { saveVisitDocument, getVisitDocumentUrl } = await import("@/src/lib/storage/visit-documents");
 const { deleteDateRule, getVisitAvailability, handleAvailabilityAction, saveDateRule, saveWeekdayRules } =
     await import("./visits-availability.service");
 const {
@@ -499,7 +499,7 @@ describe("visits.service", () => {
             vi.mocked(prisma.visit.findMany).mockResolvedValue([]);
             vi.mocked(prisma.visit.create).mockResolvedValue({ id: 99 } as never);
             vi.mocked(prisma.visit.delete).mockResolvedValue({ id: 99 } as never);
-            vi.mocked(uploadVisitDocument).mockRejectedValue(new Error("Supabase S3 down"));
+            vi.mocked(saveVisitDocument).mockRejectedValue(new Error("Supabase S3 down"));
 
             const file = new File(["bytes"], "documento.pdf", { type: "application/pdf" });
             const formData = buildFormData();
@@ -523,7 +523,7 @@ describe("visits.service", () => {
             } as never);
             vi.mocked(prisma.visit.findMany).mockResolvedValue([]);
             vi.mocked(prisma.visit.create).mockResolvedValue({ id: 100 } as never);
-            vi.mocked(uploadVisitDocument).mockResolvedValue("visits/100/doc.pdf");
+            vi.mocked(saveVisitDocument).mockResolvedValue("visits/100/doc.pdf");
             vi.mocked(prisma.visitDocument.createMany).mockResolvedValue({ count: 1 } as never);
             vi.mocked(prisma.visit.findUnique).mockResolvedValue({
                 id: 100,
@@ -808,11 +808,11 @@ describe("visits.service", () => {
                 id: 123,
                 storagePath: "docs/123/anexo.pdf",
             } as never);
-            vi.mocked(getSignedDownloadUrl).mockResolvedValue("https://storage.example.com/signed-url");
+            vi.mocked(getVisitDocumentUrl).mockResolvedValue("https://storage.example.com/signed-url");
 
             const url = await getVisitDocumentDownloadUrl(123);
             expect(url).toBe("https://storage.example.com/signed-url");
-            expect(getSignedDownloadUrl).toHaveBeenCalledWith("docs/123/anexo.pdf");
+            expect(getVisitDocumentUrl).toHaveBeenCalledWith("docs/123/anexo.pdf");
         });
     });
 });
