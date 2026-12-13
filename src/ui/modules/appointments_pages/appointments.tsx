@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import type { CalendarEvent } from "@/src/infra/modules/calendar/calendar-mock";
 import {
     VisitAvailability,
     getPublicVisitEvents,
@@ -9,6 +8,7 @@ import {
     publicVisitToCalendarEvent,
     submitVisitRequest,
 } from "@/src/ui/lib/visit-requests-api";
+import type { CalendarEvent } from "@/src/ui/lib/visit-types";
 import { EventDetail } from "@/src/ui/modules/appointments_pages/components/event-detail";
 import { EventList } from "@/src/ui/modules/appointments_pages/components/event-list";
 import { PanelWrapper } from "@/src/ui/modules/appointments_pages/components/panel-wrapper";

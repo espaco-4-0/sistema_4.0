@@ -22,14 +22,6 @@ export type CourseDetails = {
         url: string;
         alt?: string;
     }[];
-    topics: {
-        id: number;
-        title: string;
-    }[];
-    requirements: {
-        id: number;
-        label: string;
-    }[];
 };
 
 export type ApiCourseSchedule = {

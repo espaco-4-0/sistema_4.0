@@ -1,4 +1,4 @@
-import { VisitProcessStage } from "@/src/infra/modules/professor/agenda-visitas-mock";
+import { VisitProcessStage } from "@/src/ui/lib/visit-types";
 
 export type StageFilter = "todos" | VisitProcessStage;
 

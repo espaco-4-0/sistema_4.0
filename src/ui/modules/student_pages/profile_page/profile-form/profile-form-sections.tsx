@@ -1,10 +1,10 @@
-import { CourseRegisterType } from "@/src/ui/forms/schemas/course-registration-schema";
+import { ProfileFormValues } from "@/src/ui/forms/schemas/course-registration-schema";
 import { motion } from "framer-motion";
-import { GraduationCap, Mail, MapPin, User } from "lucide-react";
+import { GraduationCap, User } from "lucide-react";
+import { Control, FieldErrors, UseFormRegister } from "react-hook-form";
 
-import { FormField } from "../../../landing_page/course_dialog";
 import { BlurCard } from "../blur_card";
-import { ControlledField, Field, fieldConfigs, getFieldRegister, type FieldConfig } from "./profile-form-fields";
+import { fieldConfigs, type FieldConfig } from "./profile-form-fields";
 
 const formatDate = (d?: Date) => (d instanceof Date ? new Intl.DateTimeFormat("pt-BR").format(d) : "-");
 
@@ -15,7 +15,7 @@ const DisplayField = ({ label, value }: { label: string; value: React.ReactNode 
     </div>
 );
 
-const getDisplayValue = (f: FieldConfig, data: CourseRegisterType) => {
+const getDisplayValue = (f: FieldConfig, data: ProfileFormValues) => {
     if (f.type === "date") return formatDate(data[f.name] as Date | undefined);
     if (f.formatLabel) return f.formatLabel(data[f.name] as string);
     return data[f.name] as React.ReactNode;
@@ -23,14 +23,13 @@ const getDisplayValue = (f: FieldConfig, data: CourseRegisterType) => {
 
 type SectionsProps = {
     isBlur: boolean;
-    formDataValues: CourseRegisterType;
+    formDataValues: ProfileFormValues;
     matricula: string;
-    control: any;
-    register: any;
-    errors: any;
+    control: Control<ProfileFormValues>;
+    register: UseFormRegister<ProfileFormValues>;
+    errors: FieldErrors<ProfileFormValues>;
     onToggleBlur: () => void;
     onMatriculaChange: (value: string) => void;
-    onCepBlur: (cep: string) => void;
     isOtherDeficiency: boolean;
 };
 
@@ -39,21 +38,14 @@ const sections = [
         title: "Dados Pessoais",
         icon: User,
         fields: "personal",
-        extra: (d: CourseRegisterType) =>
+        extra: (d: ProfileFormValues) =>
             d.deficiency === "Outro" ? <DisplayField label="Qual deficiência?" value={d.deficiencyDetail} /> : null,
-    },
-    { title: "Documentação", icon: Mail, fields: "documentation" },
-    {
-        title: "Endereço",
-        icon: MapPin,
-        fields: "address",
-        extra: (d: CourseRegisterType) => <DisplayField label="UF" value={d.state} />,
     },
     {
         title: "Formação e Vínculo",
         icon: GraduationCap,
         fields: "education",
-        extra: (_: CourseRegisterType, m: string) => <DisplayField label="Matrícula" value={m} />,
+        extra: (_: ProfileFormValues, m: string) => <DisplayField label="Matrícula" value={m} />,
     },
 ];
 
@@ -82,18 +74,7 @@ function Section({
     );
 }
 
-export function ProfileFormSections({
-    isBlur,
-    formDataValues,
-    matricula,
-    control,
-    register,
-    errors,
-    onToggleBlur,
-    onMatriculaChange,
-    onCepBlur,
-    isOtherDeficiency,
-}: SectionsProps) {
+export function ProfileFormSections({ isBlur, formDataValues, matricula, onToggleBlur }: SectionsProps) {
     return (
         <div className="space-y-2">
             {sections.map((s, i) => (

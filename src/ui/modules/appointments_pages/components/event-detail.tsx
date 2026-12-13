@@ -1,5 +1,5 @@
 import React from "react";
-import type { CalendarEvent } from "@/src/infra/modules/calendar/calendar-mock";
+import type { CalendarEvent } from "@/src/ui/lib/visit-types";
 import { ArrowLeft, Clock, MapPin, Phone, Users } from "lucide-react";
 
 export const EventDetail = ({

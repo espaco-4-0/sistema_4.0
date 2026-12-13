@@ -26,34 +26,6 @@ function formatDate(value: string): string {
     return new Intl.DateTimeFormat("pt-BR").format(new Date(value));
 }
 
-function buildTopics(category: CourseCategory): CourseDetails["topics"] {
-    if (category === "dados") {
-        return [
-            { id: 1, title: "Fundamentos de dados" },
-            { id: 2, title: "Consultas e analise" },
-        ];
-    }
-
-    if (category === "design") {
-        return [
-            { id: 1, title: "Conceitos visuais" },
-            { id: 2, title: "Prototipacao e fluxos" },
-        ];
-    }
-
-    if (category === "marketing") {
-        return [
-            { id: 1, title: "Estrategia digital" },
-            { id: 2, title: "Metricas de campanha" },
-        ];
-    }
-
-    return [
-        { id: 1, title: "Logica e pratica" },
-        { id: 2, title: "Projeto aplicado" },
-    ];
-}
-
 const WEEKDAY_NAMES = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
 
 /** Agrupa os horários por faixa para não repetir "14:00 - 16:00" em cada dia. */
@@ -102,19 +74,7 @@ export function adaptApiCourseToView(course: ApiCourse): CourseDetails {
         schedule: buildScheduleLabel(schedule),
         location,
         cardImage: categoryImages[category],
-        gallery: [
-            { id: 1, url: categoryImages[category], alt: course.title },
-            {
-                id: 2,
-                url: "https://images.unsplash.com/photo-1521737604893-d14cc237f11d?auto=format&fit=crop&w=1200&q=80",
-                alt: "Turma em atividade",
-            },
-        ],
-        topics: buildTopics(category),
-        requirements: [
-            { id: 1, label: "Interesse em aprender" },
-            { id: 2, label: "Compromisso com as aulas" },
-        ],
+        gallery: [{ id: 1, url: categoryImages[category], alt: course.title }],
     };
 }
 

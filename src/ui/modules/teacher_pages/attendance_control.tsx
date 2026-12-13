@@ -1,10 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import {
-    AttendanceTableProps,
-    MOCK_STUDENTS,
-    Student,
-    Valores,
-} from "@/src/infra/modules/professor/controle-presenca-mock";
+import { useMemo, useState } from "react";
+import type { AttendanceStatus } from "@/src/infra/modules/professor/attendance.service";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -14,65 +9,98 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/src/ui/components/ui/dropdown-menu";
-import { AlertCircle, Check, ChevronLeft, ChevronRight, Clock, Filter, Search, X } from "lucide-react";
+import {
+    AlertCircle,
+    Check,
+    ChevronLeft,
+    ChevronRight,
+    CircleCheckBig,
+    CircleX,
+    Clock,
+    Filter,
+    Users,
+    X,
+} from "lucide-react";
 import { useSession } from "next-auth/react";
 
-export function AttendanceTable({ selectedDate, selectedClass, searchTerm }: Readonly<AttendanceTableProps>) {
+import { useLessonRoster, useMarkAttendance } from "./queries/attendance.queries";
+
+const STAFF_ROLES = ["ADMIN", "PROFESSOR", "MONITOR"];
+const ITEMS_PER_PAGE = 10;
+
+const SUMMARY_STYLE = {
+    blue: { background: "bg-blue-100", icon: "text-blue-700" },
+    green: { background: "bg-green-100", icon: "text-green-700" },
+    red: { background: "bg-red-100", icon: "text-red-700" },
+    yellow: { background: "bg-yellow-100", icon: "text-yellow-700" },
+} as const;
+
+const STATUS_LABEL: Record<AttendanceStatus, string> = {
+    present: "Presente",
+    absent: "Ausente",
+    pending: "Pendente",
+};
+
+const STATUS_STYLE: Record<AttendanceStatus, string> = {
+    present: "bg-green-50 text-green-700 border-green-100",
+    absent: "bg-red-50 text-red-700 border-red-100",
+    pending: "bg-gray-50 text-gray-600 border-gray-100",
+};
+
+interface AttendanceTableProps {
+    lessonId: string;
+    searchTerm: string;
+}
+
+export function AttendanceTable({ lessonId, searchTerm }: Readonly<AttendanceTableProps>) {
     const { data: session, status } = useSession();
-    const [students, setStudents] = useState<Student[]>(MOCK_STUDENTS);
+    const { data: students = [], isLoading } = useLessonRoster(lessonId);
+    const markAttendance = useMarkAttendance(lessonId);
     const [currentPage, setCurrentPage] = useState(1);
     const [statusFilter, setStatusFilter] = useState("all");
-    const itemsPerPage = 10;
 
-    const statsCalculated = useMemo(() => {
-        return {
-            total: students.length,
-            present: students.filter((s) => s.status === "present").length,
-            absent: students.filter((s) => s.status === "absent").length,
-            late: students.filter((s) => s.status === "late").length,
-        };
-    }, [students]);
-
-    const statValues = [statsCalculated.total, statsCalculated.present, statsCalculated.absent, statsCalculated.late];
+    const summary = useMemo(
+        () => [
+            { title: "Total de Estudantes", value: students.length, icon: Users, color: "blue" as const },
+            {
+                title: "Presentes",
+                value: students.filter((s) => s.status === "present").length,
+                icon: CircleCheckBig,
+                color: "green" as const,
+            },
+            {
+                title: "Ausentes",
+                value: students.filter((s) => s.status === "absent").length,
+                icon: CircleX,
+                color: "red" as const,
+            },
+            {
+                title: "Pendentes",
+                value: students.filter((s) => s.status === "pending").length,
+                icon: Clock,
+                color: "yellow" as const,
+            },
+        ],
+        [students]
+    );
 
     const filteredStudents = useMemo(() => {
-        const safeSearch = (searchTerm || "").toLowerCase();
-        return students.filter((student) => {
-            const matchesSearch = student.name.toLowerCase().includes(safeSearch);
-            const matchesClass = !selectedClass || selectedClass === "all" || student.class === selectedClass;
-            const matchesStatus = statusFilter === "all" || student.status === statusFilter;
-            return matchesSearch && matchesClass && matchesStatus;
-        });
-    }, [students, searchTerm, selectedClass, statusFilter]);
-
-    const totalPages = Math.max(1, Math.ceil(filteredStudents.length / itemsPerPage));
-    const startIndex = (currentPage - 1) * itemsPerPage;
-    const currentStudents = filteredStudents.slice(startIndex, startIndex + itemsPerPage);
-
-    useEffect(() => {
-        setCurrentPage(1);
-    }, [searchTerm, selectedClass, statusFilter]);
-
-    const updateStatus = (id: string, status: "present" | "absent" | "late") => {
-        setStudents((prev) =>
-            prev.map((student) => {
-                if (student.id === id) {
-                    const now = new Date();
-                    const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-                    return {
-                        ...student,
-                        status,
-                        checkInTime: status === "absent" ? undefined : student.checkInTime || time,
-                    };
-                }
-                return student;
-            })
+        const safeSearch = searchTerm.toLowerCase();
+        return students.filter(
+            (student) =>
+                student.name.toLowerCase().includes(safeSearch) &&
+                (statusFilter === "all" || student.status === statusFilter)
         );
-    };
+    }, [students, searchTerm, statusFilter]);
+
+    const totalPages = Math.max(1, Math.ceil(filteredStudents.length / ITEMS_PER_PAGE));
+    const page = Math.min(currentPage, totalPages);
+    const startIndex = (page - 1) * ITEMS_PER_PAGE;
+    const currentStudents = filteredStudents.slice(startIndex, startIndex + ITEMS_PER_PAGE);
 
     if (status === "loading") return null;
 
-    if (!session || session.user.role !== "ADMIN") {
+    if (!session || !STAFF_ROLES.includes(session.user.role)) {
         return (
             <div className="flex flex-col items-center justify-center py-24 bg-white rounded-3xl border-2 border-dashed border-gray-100 text-center mx-6 mt-6">
                 <div className="bg-red-50 p-6 rounded-full mb-4">
@@ -80,7 +108,7 @@ export function AttendanceTable({ selectedDate, selectedClass, searchTerm }: Rea
                 </div>
                 <h3 className="text-xl font-bold text-gray-900">Acesso Restrito</h3>
                 <p className="text-gray-500 mt-2 max-w-xs text-sm">
-                    Esta página e suas funcionalidades são exclusivas para administradores do sistema.
+                    Esta página e suas funcionalidades são exclusivas da equipe do espaço.
                 </p>
             </div>
         );
@@ -89,9 +117,8 @@ export function AttendanceTable({ selectedDate, selectedClass, searchTerm }: Rea
     return (
         <div className="flex flex-col gap-8 py-6">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                {Valores.map((item, index) => {
+                {summary.map((item) => {
                     const Icon = item.icon;
-                    const value = statValues[index] ?? 0;
 
                     return (
                         <div
@@ -101,10 +128,10 @@ export function AttendanceTable({ selectedDate, selectedClass, searchTerm }: Rea
                             <div className="flex items-start justify-between">
                                 <div>
                                     <p className="text-sm text-gray-600 mb-1">{item.title}</p>
-                                    <h3 className="text-3xl font-bold text-gray-900">{value}</h3>
+                                    <h3 className="text-3xl font-bold text-gray-900">{item.value}</h3>
                                 </div>
-                                <div className={`${item.bgColor} p-3 rounded-lg`}>
-                                    <Icon className={`w-7 h-7 ${item.bgIconColor}`} />
+                                <div className={`${SUMMARY_STYLE[item.color].background} p-3 rounded-lg`}>
+                                    <Icon className={`w-7 h-7 ${SUMMARY_STYLE[item.color].icon}`} />
                                 </div>
                             </div>
                         </div>
@@ -112,19 +139,7 @@ export function AttendanceTable({ selectedDate, selectedClass, searchTerm }: Rea
                 })}
             </div>
 
-            <div className="p-4 flex flex-col sm:flex-row gap-4 justify-between items-center bg-white rounded-xl shadow-sm border border-gray-100">
-                <div className="relative w-full max-w-md">
-                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                        <Search className="h-5 w-5 text-gray-400" />
-                    </div>
-                    <input
-                        type="text"
-                        placeholder="Buscar estudantes..."
-                        value={searchTerm}
-                        readOnly
-                        className="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg bg-gray-50 focus:ring-yellow-400 focus:border-yellow-400 sm:text-sm"
-                    />
-                </div>
+            <div className="p-4 flex justify-end bg-white rounded-xl shadow-sm border border-gray-100">
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                         <button className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition text-sm font-medium">
@@ -134,10 +149,15 @@ export function AttendanceTable({ selectedDate, selectedClass, searchTerm }: Rea
                     <DropdownMenuContent align="end" className="w-56">
                         <DropdownMenuLabel>Status de presença</DropdownMenuLabel>
                         <DropdownMenuSeparator />
-                        <DropdownMenuRadioGroup value={statusFilter} onValueChange={setStatusFilter}>
+                        <DropdownMenuRadioGroup
+                            value={statusFilter}
+                            onValueChange={(value) => {
+                                setStatusFilter(value);
+                                setCurrentPage(1);
+                            }}
+                        >
                             <DropdownMenuRadioItem value="all">Todos</DropdownMenuRadioItem>
                             <DropdownMenuRadioItem value="present">Presente</DropdownMenuRadioItem>
-                            <DropdownMenuRadioItem value="late">Atraso</DropdownMenuRadioItem>
                             <DropdownMenuRadioItem value="absent">Ausente</DropdownMenuRadioItem>
                             <DropdownMenuRadioItem value="pending">Pendente</DropdownMenuRadioItem>
                         </DropdownMenuRadioGroup>
@@ -154,9 +174,6 @@ export function AttendanceTable({ selectedDate, selectedClass, searchTerm }: Rea
                                     Estudante
                                 </th>
                                 <th className="px-6 py-4 text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                                    Turma
-                                </th>
-                                <th className="px-6 py-4 text-xs font-semibold text-gray-600 uppercase tracking-wider">
                                     Status
                                 </th>
                                 <th className="px-6 py-4 text-xs font-semibold text-gray-600 uppercase tracking-wider">
@@ -168,8 +185,22 @@ export function AttendanceTable({ selectedDate, selectedClass, searchTerm }: Rea
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100">
+                            {isLoading && (
+                                <tr>
+                                    <td colSpan={4} className="px-6 py-10 text-center text-sm text-gray-500">
+                                        Carregando alunos...
+                                    </td>
+                                </tr>
+                            )}
+                            {!isLoading && currentStudents.length === 0 && (
+                                <tr>
+                                    <td colSpan={4} className="px-6 py-10 text-center text-sm text-gray-500">
+                                        Nenhum aluno encontrado para esta aula.
+                                    </td>
+                                </tr>
+                            )}
                             {currentStudents.map((student) => (
-                                <tr key={student.id} className="hover:bg-gray-50/50 transition-colors">
+                                <tr key={student.userId} className="hover:bg-gray-50/50 transition-colors">
                                     <td className="px-6 py-4 text-sm font-medium text-gray-900">
                                         <div className="flex items-center gap-3">
                                             <div className="w-8 h-8 rounded-full bg-yellow-400 text-black text-xs font-semibold flex items-center justify-center">
@@ -178,19 +209,11 @@ export function AttendanceTable({ selectedDate, selectedClass, searchTerm }: Rea
                                             {student.name}
                                         </div>
                                     </td>
-                                    <td className="px-6 py-4 text-sm text-gray-600 capitalize">{student.class}</td>
                                     <td className="px-6 py-4 text-sm">
                                         <span
-                                            className={`px-3 py-1 rounded-full text-xs font-medium border ${
-                                                {
-                                                    present: "bg-green-50 text-green-700 border-green-100",
-                                                    absent: "bg-red-50 text-red-700 border-red-100",
-                                                    late: "bg-yellow-50 text-yellow-700 border-yellow-100",
-                                                    pending: "bg-gray-50 text-gray-600 border-gray-100",
-                                                }[student.status] ?? "bg-gray-50 text-gray-600 border-gray-100"
-                                            }`}
+                                            className={`px-3 py-1 rounded-full text-xs font-medium border ${STATUS_STYLE[student.status]}`}
                                         >
-                                            {student.status.charAt(0).toUpperCase() + student.status.slice(1)}
+                                            {STATUS_LABEL[student.status]}
                                         </span>
                                     </td>
                                     <td className="px-6 py-4 text-sm text-gray-600 font-mono">
@@ -199,22 +222,43 @@ export function AttendanceTable({ selectedDate, selectedClass, searchTerm }: Rea
                                     <td className="px-6 py-4 text-sm text-right">
                                         <div className="flex justify-end gap-2">
                                             <button
-                                                onClick={() => updateStatus(student.id, "present")}
-                                                className="p-1.5 text-green-600 hover:bg-green-50 rounded-md transition-colors"
+                                                aria-label="Marcar presente"
+                                                disabled={markAttendance.isPending}
+                                                onClick={() =>
+                                                    markAttendance.mutate({
+                                                        userId: student.userId,
+                                                        situation: "confirmed",
+                                                    })
+                                                }
+                                                className="p-1.5 text-green-600 hover:bg-green-50 rounded-md transition-colors disabled:opacity-50"
                                             >
                                                 <Check size={18} />
                                             </button>
                                             <button
-                                                onClick={() => updateStatus(student.id, "late")}
-                                                className="p-1.5 text-yellow-600 hover:bg-yellow-50 rounded-md transition-colors"
-                                            >
-                                                <Clock size={18} />
-                                            </button>
-                                            <button
-                                                onClick={() => updateStatus(student.id, "absent")}
-                                                className="p-1.5 text-red-600 hover:bg-red-50 rounded-md transition-colors"
+                                                aria-label="Marcar ausente"
+                                                disabled={markAttendance.isPending}
+                                                onClick={() =>
+                                                    markAttendance.mutate({
+                                                        userId: student.userId,
+                                                        situation: "absent",
+                                                    })
+                                                }
+                                                className="p-1.5 text-red-600 hover:bg-red-50 rounded-md transition-colors disabled:opacity-50"
                                             >
                                                 <X size={18} />
+                                            </button>
+                                            <button
+                                                aria-label="Voltar para pendente"
+                                                disabled={markAttendance.isPending}
+                                                onClick={() =>
+                                                    markAttendance.mutate({
+                                                        userId: student.userId,
+                                                        situation: "pending",
+                                                    })
+                                                }
+                                                className="p-1.5 text-gray-500 hover:bg-gray-100 rounded-md transition-colors disabled:opacity-50"
+                                            >
+                                                <Clock size={18} />
                                             </button>
                                         </div>
                                     </td>
@@ -229,24 +273,24 @@ export function AttendanceTable({ selectedDate, selectedClass, searchTerm }: Rea
                         Mostrando{" "}
                         <span className="font-medium">{filteredStudents.length > 0 ? startIndex + 1 : 0}</span> a{" "}
                         <span className="font-medium">
-                            {Math.min(startIndex + itemsPerPage, filteredStudents.length)}
+                            {Math.min(startIndex + ITEMS_PER_PAGE, filteredStudents.length)}
                         </span>{" "}
                         de <span className="font-medium">{filteredStudents.length}</span> alunos
                     </p>
                     <div className="flex gap-2">
                         <button
-                            onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                            disabled={currentPage === 1}
+                            onClick={() => setCurrentPage(Math.max(1, page - 1))}
+                            disabled={page === 1}
                             className="p-2 border border-gray-300 rounded-lg bg-white text-gray-600 hover:bg-gray-50 disabled:opacity-50 transition"
                         >
                             <ChevronLeft size={18} />
                         </button>
                         <div className="flex items-center px-4 text-sm font-medium text-gray-700">
-                            Página {currentPage} de {totalPages}
+                            Página {page} de {totalPages}
                         </div>
                         <button
-                            onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                            disabled={currentPage === totalPages}
+                            onClick={() => setCurrentPage(Math.min(totalPages, page + 1))}
+                            disabled={page === totalPages}
                             className="p-2 border border-gray-300 rounded-lg bg-white text-gray-600 hover:bg-gray-50 disabled:opacity-50 transition"
                         >
                             <ChevronRight size={18} />

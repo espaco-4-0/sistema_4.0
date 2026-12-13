@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
 import {
     DEFICIENCY_OPTIONS,
-    courseRegisterSchema,
-    type CourseRegisterType,
+    profileRegisterSchema,
+    type ProfileFormValues,
 } from "@/src/ui/forms/schemas/course-registration-schema";
-import { useCep } from "@/src/ui/hooks/useCep";
 import { valibotResolver } from "@hookform/resolvers/valibot";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
@@ -32,45 +31,23 @@ type ProfileApiData = {
     necessidadeEspecial: string | null;
 };
 
-const initialProfileData: CourseRegisterType & { matricula: string } = {
+const initialProfileData: ProfileFormValues & { matricula: string } = {
     name: "",
     email: "",
     birthDate: new Date("2000-01-01"),
     race: "nao informada",
-    phone: "11999999999",
+    phone: "",
     deficiency: "Nenhuma",
     deficiencyDetail: undefined,
     companionNeeded: undefined,
     companionDetail: undefined,
-    cpfFront: undefined as any,
-    cpfBack: undefined as any,
-    rgFront: undefined as any,
-    rgBack: undefined as any,
-    cpf: "00000000000",
-    rg: "0000000",
-    consignorOrgan: "SSP/AL",
-    consignorDate: new Date("2018-01-01"),
-    cep: "57000000",
-    houseNumber: 1,
-    road: "Não informado",
-    neighborhood: "Não informado",
-    city: "Não informado",
-    state: "AL",
     education: "medio completo",
     affiliation: "nao-aluno",
     matricula: "-",
 };
 
-function createMockFileList() {
-    if (globalThis.window === undefined) return undefined;
-    const file = new File(["placeholder"], "documento.pdf", { type: "application/pdf" });
-    const dataTransfer = new DataTransfer();
-    dataTransfer.items.add(file);
-    return dataTransfer.files;
-}
-
-function mapRaceToForm(value: ProfileApiData["raca"]): CourseRegisterType["race"] {
-    const map: Record<ProfileApiData["raca"], CourseRegisterType["race"]> = {
+function mapRaceToForm(value: ProfileApiData["raca"]): ProfileFormValues["race"] {
+    const map: Record<ProfileApiData["raca"], ProfileFormValues["race"]> = {
         BRANCA: "branca",
         PRETA: "preta",
         PARDA: "parda",
@@ -81,8 +58,8 @@ function mapRaceToForm(value: ProfileApiData["raca"]): CourseRegisterType["race"
     return map[value];
 }
 
-function mapEducationToForm(value: ProfileApiData["educacao"]): CourseRegisterType["education"] {
-    const map: Record<ProfileApiData["educacao"], CourseRegisterType["education"]> = {
+function mapEducationToForm(value: ProfileApiData["educacao"]): ProfileFormValues["education"] {
+    const map: Record<ProfileApiData["educacao"], ProfileFormValues["education"]> = {
         FUNDAMENTAL_INCOMPLETO: "fundamental incompleto",
         FUNDAMENTAL_COMPLETO: "fundamental completo",
         MEDIO_CURSANDO: "medio cursando",
@@ -93,8 +70,8 @@ function mapEducationToForm(value: ProfileApiData["educacao"]): CourseRegisterTy
     return map[value];
 }
 
-function mapAffiliationToForm(value: ProfileApiData["ifalAfiliacao"]): CourseRegisterType["affiliation"] {
-    const map: Record<ProfileApiData["ifalAfiliacao"], CourseRegisterType["affiliation"]> = {
+function mapAffiliationToForm(value: ProfileApiData["ifalAfiliacao"]): ProfileFormValues["affiliation"] {
+    const map: Record<ProfileApiData["ifalAfiliacao"], ProfileFormValues["affiliation"]> = {
         ALUNO: "aluno",
         EX_ALUNO: "ex-aluno",
         NAO_ALUNO: "nao-aluno",
@@ -103,9 +80,9 @@ function mapAffiliationToForm(value: ProfileApiData["ifalAfiliacao"]): CourseReg
     return map[value];
 }
 
-function mapDeficiencyToForm(value: string | null): CourseRegisterType["deficiency"] {
+function mapDeficiencyToForm(value: string | null): ProfileFormValues["deficiency"] {
     if (value && (DEFICIENCY_OPTIONS as readonly string[]).includes(value)) {
-        return value as CourseRegisterType["deficiency"];
+        return value as ProfileFormValues["deficiency"];
     }
 
     return "Nenhuma";
@@ -122,8 +99,8 @@ function mapRoleToMatricula(role: ProfileApiData["role"]) {
     return map[role];
 }
 
-function mapFormToRace(value: CourseRegisterType["race"]): ProfileApiData["raca"] {
-    const map: Record<CourseRegisterType["race"], ProfileApiData["raca"]> = {
+function mapFormToRace(value: ProfileFormValues["race"]): ProfileApiData["raca"] {
+    const map: Record<ProfileFormValues["race"], ProfileApiData["raca"]> = {
         branca: "BRANCA",
         preta: "PRETA",
         parda: "PARDA",
@@ -134,8 +111,8 @@ function mapFormToRace(value: CourseRegisterType["race"]): ProfileApiData["raca"
     return map[value];
 }
 
-function mapFormToEducation(value: CourseRegisterType["education"]): ProfileApiData["educacao"] {
-    const map: Record<CourseRegisterType["education"], ProfileApiData["educacao"]> = {
+function mapFormToEducation(value: ProfileFormValues["education"]): ProfileApiData["educacao"] {
+    const map: Record<ProfileFormValues["education"], ProfileApiData["educacao"]> = {
         "fundamental incompleto": "FUNDAMENTAL_INCOMPLETO",
         "fundamental completo": "FUNDAMENTAL_COMPLETO",
         "medio cursando": "MEDIO_CURSANDO",
@@ -146,8 +123,8 @@ function mapFormToEducation(value: CourseRegisterType["education"]): ProfileApiD
     return map[value];
 }
 
-function mapFormToAffiliation(value: CourseRegisterType["affiliation"]): ProfileApiData["ifalAfiliacao"] {
-    const map: Record<CourseRegisterType["affiliation"], ProfileApiData["ifalAfiliacao"]> = {
+function mapFormToAffiliation(value: ProfileFormValues["affiliation"]): ProfileApiData["ifalAfiliacao"] {
+    const map: Record<ProfileFormValues["affiliation"], ProfileApiData["ifalAfiliacao"]> = {
         aluno: "ALUNO",
         "ex-aluno": "EX_ALUNO",
         "nao-aluno": "NAO_ALUNO",
@@ -159,12 +136,12 @@ export default function Profile() {
     const [isEditing, setIsEditing] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
     const [isBlur, setIsBlur] = useState(true);
-    const [savedData, setSavedData] = useState<CourseRegisterType>(initialProfileData);
+    const [savedData, setSavedData] = useState<ProfileFormValues>(initialProfileData);
     const [matricula, setMatricula] = useState(initialProfileData.matricula);
     const [savedMatricula, setSavedMatricula] = useState(initialProfileData.matricula);
 
-    const form = useForm<CourseRegisterType>({
-        resolver: valibotResolver(courseRegisterSchema),
+    const form = useForm<ProfileFormValues>({
+        resolver: valibotResolver(profileRegisterSchema),
         mode: "onBlur",
         shouldFocusError: false,
         defaultValues: initialProfileData,
@@ -173,33 +150,15 @@ export default function Profile() {
     const {
         control,
         handleSubmit,
-        setValue,
         reset,
-        getValues,
         register,
         formState: { errors },
     } = form;
 
-    const deficiencyValue = useWatch({ control, name: "deficiency" });
+    // O formulário nasce com defaultValues completos, então os valores nunca são parciais.
+    const formValues = useWatch({ control }) as ProfileFormValues;
+    const deficiencyValue = formValues.deficiency;
     const isOtherDeficiency = deficiencyValue === "Outro";
-    const handleCepBlur = useCep(setValue);
-
-    const applyMockDocuments = () => {
-        const fileList = createMockFileList();
-        if (!fileList) return;
-
-        setValue("cpfFront", fileList);
-        setValue("cpfBack", fileList);
-        setValue("rgFront", fileList);
-        setValue("rgBack", fileList);
-    };
-
-    useEffect(() => {
-        const currentCpfFront = getValues("cpfFront");
-        if (currentCpfFront && currentCpfFront instanceof FileList && currentCpfFront.length > 0) return;
-
-        applyMockDocuments();
-    }, [getValues, setValue]);
 
     useEffect(() => {
         async function loadProfile() {
@@ -216,7 +175,7 @@ export default function Profile() {
                 }
 
                 const data = body.data;
-                const mappedData: CourseRegisterType = {
+                const mappedData: ProfileFormValues = {
                     ...initialProfileData,
                     name: data.nomeCompleto,
                     email: data.email,
@@ -232,7 +191,6 @@ export default function Profile() {
 
                 setSavedData(mappedData);
                 reset(mappedData);
-                applyMockDocuments();
 
                 const generatedMatricula = `${mapRoleToMatricula(data.role)}-${data.id.slice(0, 6).toUpperCase()}`;
                 setMatricula(generatedMatricula);
@@ -247,7 +205,6 @@ export default function Profile() {
 
     const handleCancel = () => {
         reset(savedData);
-        applyMockDocuments();
         setMatricula(savedMatricula);
         setIsEditing(false);
     };
@@ -282,7 +239,6 @@ export default function Profile() {
             setSavedData(data);
             setSavedMatricula(matricula);
             reset(data);
-            applyMockDocuments();
             setIsEditing(false);
 
             toast.success("Perfil atualizado com sucesso!", {
@@ -302,7 +258,7 @@ export default function Profile() {
             isEditing={isEditing}
             isSaving={isSaving}
             isBlur={isBlur}
-            formDataValues={form.watch()}
+            formDataValues={formValues}
             matricula={matricula}
             control={control}
             register={register}
@@ -312,7 +268,6 @@ export default function Profile() {
             onToggleBlur={() => setIsBlur((prev) => !prev)}
             onEdit={() => setIsEditing(true)}
             onMatriculaChange={setMatricula}
-            onCepBlur={handleCepBlur}
             isOtherDeficiency={isOtherDeficiency}
         />
     );

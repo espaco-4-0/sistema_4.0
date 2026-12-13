@@ -1,5 +1,8 @@
-import { calendarEventsMock } from "@/src/infra/modules/calendar/calendar-mock";
+import { useEffect, useState } from "react";
+import { fetchCourses } from "@/src/infra/modules/courses/courses.service";
+import { CourseDetails } from "@/src/infra/modules/courses/courses.types";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/src/ui/components/ui/card";
+import { parse, startOfDay } from "date-fns";
 import { ArrowRight, Clock, MapPin, Users } from "lucide-react";
 import { motion } from "motion/react";
 import Image from "next/image";
@@ -8,9 +11,58 @@ import Link from "next/link";
 import { formatMonthShort } from "../../lib/date";
 import { EmptyState } from "./empty_state";
 
-const events = calendarEventsMock.slice(0, 3);
+const MAX_EVENTS = 3;
+
+type UpcomingEvent = {
+    id: string;
+    title: string;
+    image: string;
+    start: Date;
+    time: string;
+    local: string;
+    vagas: number | null;
+};
+
+// O adaptador de cursos entrega a data já formatada em pt-BR.
+function parseCourseDate(value: string): Date {
+    return parse(value, "dd/MM/yyyy", new Date());
+}
+
+function toUpcomingEvents(courses: CourseDetails[], today: Date): UpcomingEvent[] {
+    return courses
+        .filter((course) => parseCourseDate(course.startDate) >= today)
+        .sort((a, b) => parseCourseDate(a.startDate).getTime() - parseCourseDate(b.startDate).getTime())
+        .slice(0, MAX_EVENTS)
+        .map((course) => ({
+            id: course.id,
+            title: course.title,
+            image: course.cardImage,
+            start: parseCourseDate(course.startDate),
+            time: course.schedule,
+            local: course.location,
+            vagas: Number.isFinite(course.maxSubscribes) ? Math.max(0, course.maxSubscribes - course.subscribes) : null,
+        }));
+}
 
 export function UpcomingEvents() {
+    const [events, setEvents] = useState<UpcomingEvent[]>([]);
+
+    useEffect(() => {
+        let mounted = true;
+
+        fetchCourses()
+            .then((courses) => {
+                if (mounted) setEvents(toUpcomingEvents(courses, startOfDay(new Date())));
+            })
+            .catch(() => {
+                if (mounted) setEvents([]);
+            });
+
+        return () => {
+            mounted = false;
+        };
+    }, []);
+
     return (
         <section
             id="upcoming-events"
@@ -75,7 +127,10 @@ export function UpcomingEvents() {
                                             </div>
 
                                             <div className="text-xs font-semibold bg-yellow-primary rounded-md text-black flex gap-1.5 w-fit py-1.5 px-3 items-center pt-1">
-                                                <Users size={15} /> {event.quantidade} vagas restantes
+                                                <Users size={15} />{" "}
+                                                {event.vagas === null
+                                                    ? "Vagas abertas"
+                                                    : `${event.vagas} vagas restantes`}
                                             </div>
                                         </CardContent>
 
@@ -87,7 +142,7 @@ export function UpcomingEvents() {
                                                 transition={{ duration: 0.2, ease: "easeOut" }}
                                             >
                                                 <Link
-                                                    href={`/calendar?day=${event.start.getDate()}&month=${formatMonthShort(event.start)}`}
+                                                    href="/courses"
                                                     className="gap-2 w-full rounded-xl py-3 text-md bg-slate-900 cursor-pointer flex justify-center items-center text-white group/btn"
                                                 >
                                                     Inscrever-se
@@ -127,10 +182,10 @@ export function UpcomingEvents() {
                             }}
                         >
                             <Link
-                                href="/calendar"
+                                href="/courses"
                                 className="border-white border-2 bg-transparent text-md text-white font-semibold hover:bg-white hover:text-slate-800 transition-all rounded-md px-7 py-3.5 flex gap-2 items-center"
                             >
-                                Ver todos os Eventos
+                                Ver todos os Cursos
                                 <motion.span
                                     variants={{
                                         hidden: { x: 0, rotate: 0 },

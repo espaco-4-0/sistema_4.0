@@ -1,6 +1,6 @@
 "use client";
 
-import { viewTitles } from "@/src/infra/modules/professor/header-mock";
+import { viewTitles } from "@/src/ui/modules/teacher_pages/navigation/view-titles";
 import { Home } from "lucide-react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
@@ -33,6 +33,7 @@ export function Header() {
 
                     <div className="flex items-center gap-2 ml-2">
                         {userImage ? (
+                            // eslint-disable-next-line @next/next/no-img-element -- avatar vem de URL externa arbitrária
                             <img src={userImage} alt={userName} className="w-10 h-10 rounded-full object-cover" />
                         ) : (
                             <div className="w-10 h-10 rounded-full bg-gray-200 text-gray-700 flex items-center justify-center text-sm font-semibold">

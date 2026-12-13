@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { fetchCourses } from "@/src/infra/modules/courses/courses.service";
 import { CourseDetails } from "@/src/infra/modules/courses/courses.types";
-import { Book, Calendar, ChevronRight, Clock, Home, LucideIcon, SquareCheck, Users } from "lucide-react";
+import { Book, Calendar, ChevronRight, Clock, Home, LucideIcon, Users } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -34,8 +34,6 @@ const initialCourseDetails: CourseDetails = {
     location: "",
     cardImage: "",
     gallery: [],
-    topics: [],
-    requirements: [],
 };
 
 export default function CoursesMainPage() {
@@ -167,30 +165,6 @@ export default function CoursesMainPage() {
                                 <div className="flex w-full flex-col gap-3 rounded-xl bg-white p-6 shadow-lg transition-all hover:shadow-xl">
                                     <h5 className="font-bold">Sobre o Curso</h5>
                                     <p className="text-sm text-gray-500">{course.longDescription}</p>
-                                </div>
-
-                                <div className="flex w-full flex-col gap-4 rounded-xl bg-white p-6 shadow-lg transition-all hover:shadow-xl">
-                                    <h5 className="text-md mb-2 font-bold">O que você vai aprender</h5>
-                                    {course.topics.map((topic) => (
-                                        <div
-                                            key={topic.id}
-                                            className="flex w-full items-center gap-2 rounded-xl border border-green-300 bg-green-100 p-3 text-sm text-green-900"
-                                        >
-                                            <Book className="h-4 w-4 shrink-0" /> {topic.title}
-                                        </div>
-                                    ))}
-                                </div>
-
-                                <div className="flex w-full flex-col gap-4 rounded-xl bg-white p-6 shadow-lg transition-all hover:shadow-xl">
-                                    <h5 className="text-md mb-2 font-bold">Requisitos</h5>
-                                    {course.requirements.map((req) => (
-                                        <div
-                                            key={req.id}
-                                            className="flex w-full items-center gap-2 rounded-xl border border-gray-200 bg-gray-100 p-3 text-sm"
-                                        >
-                                            <SquareCheck className="h-4 w-4 shrink-0 text-yellow-icon" /> {req.label}
-                                        </div>
-                                    ))}
                                 </div>
                             </div>
                         </div>

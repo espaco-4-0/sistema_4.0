@@ -1,6 +1,6 @@
 "use client";
 
-import { navItems } from "@/src/infra/modules/professor/sidebar-mock";
+import { navItems } from "@/src/ui/modules/teacher_pages/navigation/sidebar-items";
 import { LogOut } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";

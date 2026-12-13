@@ -13,6 +13,7 @@ export type MetricWithTrend = {
 export type OverviewMetrics = {
     students: MetricWithTrend;
     activeProjects: MetricWithTrend;
+    professors: { total: number };
     attendanceRate: { percent: number; confirmed: number; total: number };
     pending: { total: number };
 };
@@ -39,6 +40,7 @@ export async function getOverviewMetrics(): Promise<OverviewMetrics> {
         confirmedPresences,
         pendingRequests,
         pendingVisits,
+        professors,
     ] = await Promise.all([
         prisma.user.count({ where: studentWhere }),
         prisma.user.count({ where: { ...studentWhere, createdAt: { gte: thisMonthStart } } }),
@@ -50,6 +52,7 @@ export async function getOverviewMetrics(): Promise<OverviewMetrics> {
         prisma.presence.count({ where: { confirmed: true } }),
         prisma.projectRequest.count({ where: { status: "PENDING" } }),
         prisma.visit.count({ where: { status: "PENDING" } }),
+        prisma.user.count({ where: { isActive: true, role: "PROFESSOR" } }),
     ]);
 
     return {
@@ -65,6 +68,7 @@ export async function getOverviewMetrics(): Promise<OverviewMetrics> {
             newLastMonth: projectsLastMonth,
             changePercent: percentChange(projectsThisMonth, projectsLastMonth),
         },
+        professors: { total: professors },
         attendanceRate: {
             percent: totalPresences === 0 ? 0 : Math.round((confirmedPresences / totalPresences) * 100),
             confirmed: confirmedPresences,

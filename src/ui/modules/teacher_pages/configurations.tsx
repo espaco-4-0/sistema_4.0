@@ -1,14 +1,15 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { mockConfig } from "@/src/infra/modules/professor/configuracoes-mock";
+import { useMemo, useState } from "react";
 import { ChangePasswordModal } from "@/src/ui/components/modals/professor/configuracoes/change-password-modal";
 import { EditProfileModal } from "@/src/ui/components/modals/professor/configuracoes/edit-profile-modal";
 import { EditSystemModal } from "@/src/ui/components/modals/professor/configuracoes/edit-system-modal";
 import { Badge } from "@/src/ui/components/ui/badge";
 import { Button } from "@/src/ui/components/ui/button";
 import { Switch } from "@/src/ui/components/ui/switch";
-import { AlertCircle, Lock, Settings, Shield, User } from "lucide-react";
+import { useOverview } from "@/src/ui/modules/teacher_pages/queries/dashboard.queries";
+import { useQuery } from "@tanstack/react-query";
+import { AlertCircle, FolderOpen, GraduationCap, Lock, Settings, Shield, Users } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { toast } from "sonner";
 
@@ -35,28 +36,57 @@ function roleLabel(role: string): string {
 
 export default function Configuracoes() {
     const { data: session, status } = useSession();
+    const { data: overview } = useOverview();
+
+    const summaryCards = overview
+        ? [
+              {
+                  title: "Total de alunos",
+                  icon: Users,
+                  value: overview.metrics.students.total,
+                  bgColor: "bg-blue-100",
+                  iconColor: "text-blue-700",
+              },
+              {
+                  title: "Projetos Ativos",
+                  icon: FolderOpen,
+                  value: overview.metrics.activeProjects.total,
+                  bgColor: "bg-green-100",
+                  iconColor: "text-green-700",
+              },
+              {
+                  title: "Professores",
+                  icon: GraduationCap,
+                  value: overview.metrics.professors.total,
+                  bgColor: "bg-purple-100",
+                  iconColor: "text-purple-700",
+              },
+          ]
+        : [];
+
     const [activeModal, setActiveModal] = useState<ModalType>(null);
-    const [profile, setProfile] = useState<ProfileData | null>(null);
+    const { data: profile = null, refetch: reloadProfile } = useQuery({
+        queryKey: ["profile", "me"],
+        queryFn: async () => {
+            try {
+                const response = await fetch("/api/profile/me", { cache: "no-store" });
+                const body = (await response.json().catch(() => null)) as {
+                    data?: ProfileData;
+                    message?: string;
+                } | null;
 
-    async function loadProfile() {
-        try {
-            const response = await fetch("/api/profile/me", { cache: "no-store" });
-            const body = (await response.json().catch(() => null)) as { data?: ProfileData; message?: string } | null;
+                if (!response.ok) {
+                    toast.error(body?.message ?? "Falha ao carregar perfil");
+                    return null;
+                }
 
-            if (!response.ok) {
-                toast.error(body?.message ?? "Falha ao carregar perfil");
-                return;
+                return body?.data ?? null;
+            } catch {
+                toast.error("Erro de conexão ao carregar perfil");
+                return null;
             }
-
-            setProfile(body?.data ?? null);
-        } catch {
-            toast.error("Erro de conexão ao carregar perfil");
-        }
-    }
-
-    useEffect(() => {
-        loadProfile();
-    }, []);
+        },
+    });
 
     const firstLetter = useMemo(() => {
         const name = profile?.nomeCompleto?.trim();
@@ -92,6 +122,7 @@ export default function Configuracoes() {
                     <div className="flex items-center justify-between flex-wrap gap-4">
                         <div className="flex items-center gap-4">
                             {profile?.avatarUrl ? (
+                                // eslint-disable-next-line @next/next/no-img-element -- avatar vem de URL externa arbitrária
                                 <img
                                     src={profile.avatarUrl}
                                     alt={profile.nomeCompleto}
@@ -119,10 +150,10 @@ export default function Configuracoes() {
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-                    {mockConfig.map((item) => {
+                    {summaryCards.map((item) => {
                         const Icon = item.icon;
-                        const iconColor = item.iconColor ?? "text-gray-700";
-                        const value = typeof item.value === "number" ? item.value.toLocaleString("pt-BR") : item.value;
+                        const iconColor = item.iconColor;
+                        const value = item.value.toLocaleString("pt-BR");
 
                         return (
                             <div key={item.title} className="bg-white rounded-lg p-5 shadow-sm">
@@ -244,7 +275,7 @@ export default function Configuracoes() {
                 isOpen={activeModal === "editProfile"}
                 onOpenChange={handleModalChange}
                 profile={profile}
-                onSaved={loadProfile}
+                onSaved={() => void reloadProfile()}
                 onClose={() => setActiveModal(null)}
             />
 

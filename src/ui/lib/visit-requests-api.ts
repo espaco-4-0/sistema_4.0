@@ -1,5 +1,4 @@
-import type { CalendarEvent } from "@/src/infra/modules/calendar/calendar-mock";
-import type { VisitProcessStage, VisitRequest } from "@/src/infra/modules/professor/agenda-visitas-mock";
+import type { CalendarEvent, VisitProcessStage, VisitRequest } from "@/src/ui/lib/visit-types";
 
 // ─── Tipos públicos ───────────────────────────────────────────────────────────
 
