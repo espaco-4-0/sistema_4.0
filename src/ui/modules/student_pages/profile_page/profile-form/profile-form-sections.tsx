@@ -1,6 +1,7 @@
 import { ProfileFormValues } from "@/src/ui/forms/schemas/course-registration-schema";
 import { motion } from "framer-motion";
 import { GraduationCap, User } from "lucide-react";
+import { Control, FieldErrors, UseFormRegister } from "react-hook-form";
 
 import { BlurCard } from "../blur_card";
 import { fieldConfigs, type FieldConfig } from "./profile-form-fields";
@@ -24,9 +25,9 @@ type SectionsProps = {
     isBlur: boolean;
     formDataValues: ProfileFormValues;
     matricula: string;
-    control: any;
-    register: any;
-    errors: any;
+    control: Control<ProfileFormValues>;
+    register: UseFormRegister<ProfileFormValues>;
+    errors: FieldErrors<ProfileFormValues>;
     onToggleBlur: () => void;
     onMatriculaChange: (value: string) => void;
     isOtherDeficiency: boolean;

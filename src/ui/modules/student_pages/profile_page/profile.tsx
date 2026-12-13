@@ -155,7 +155,9 @@ export default function Profile() {
         formState: { errors },
     } = form;
 
-    const deficiencyValue = useWatch({ control, name: "deficiency" });
+    // O formulário nasce com defaultValues completos, então os valores nunca são parciais.
+    const formValues = useWatch({ control }) as ProfileFormValues;
+    const deficiencyValue = formValues.deficiency;
     const isOtherDeficiency = deficiencyValue === "Outro";
 
     useEffect(() => {
@@ -256,7 +258,7 @@ export default function Profile() {
             isEditing={isEditing}
             isSaving={isSaving}
             isBlur={isBlur}
-            formDataValues={form.watch()}
+            formDataValues={formValues}
             matricula={matricula}
             control={control}
             register={register}

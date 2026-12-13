@@ -1,4 +1,5 @@
 import { ProfileFormValues } from "@/src/ui/forms/schemas/course-registration-schema";
+import { Control, FieldErrors, UseFormRegister } from "react-hook-form";
 
 import { EditModeBar } from "../edit_card";
 import { ProfileCard } from "../profile_card";
@@ -10,9 +11,9 @@ type ProfileFormProps = {
     isBlur: boolean;
     formDataValues: ProfileFormValues;
     matricula: string;
-    control: any;
-    register: any;
-    errors: any;
+    control: Control<ProfileFormValues>;
+    register: UseFormRegister<ProfileFormValues>;
+    errors: FieldErrors<ProfileFormValues>;
     onCancel: () => void;
     onSubmit: React.FormEventHandler<HTMLFormElement>;
     onToggleBlur: () => void;
