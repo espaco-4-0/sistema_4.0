@@ -24,7 +24,10 @@ export const importRowSchema = z.object({
 });
 
 export const importUsersSchema = z.object({
-    usuarios: z.array(z.record(z.string(), z.string())).min(1, "Envie ao menos uma linha").max(500, "Máximo de 500 linhas por importação"),
+    usuarios: z
+        .array(z.record(z.string(), z.string()))
+        .min(1, "Envie ao menos uma linha")
+        .max(500, "Máximo de 500 linhas por importação"),
 });
 
 export type ImportRow = z.infer<typeof importRowSchema>;

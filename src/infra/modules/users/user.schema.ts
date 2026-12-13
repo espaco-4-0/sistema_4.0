@@ -1,4 +1,4 @@
-import { Education, IfalAffiliation, Race, UserRole } from "@/src/generated/prisma/enums";
+import { Education, IfalAffiliation, Race } from "@/src/generated/prisma/enums";
 import { differenceInYears, parseISO } from "date-fns";
 import { z } from "zod";
 
