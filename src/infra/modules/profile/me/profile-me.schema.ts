@@ -15,3 +15,20 @@ export const updateProfileSchema = z.object({
 });
 
 export type UpdateProfilePayload = z.infer<typeof updateProfileSchema>;
+
+export const changePasswordSchema = z
+    .object({
+        senhaAtual: z.string().min(1, "Informe a senha atual"),
+        novaSenha: z.string().min(6, "A nova senha deve ter no mínimo 6 caracteres").max(64),
+        confirmarSenha: z.string().min(1, "Confirme a nova senha"),
+    })
+    .refine((data) => data.novaSenha === data.confirmarSenha, {
+        message: "As senhas não coincidem",
+        path: ["confirmarSenha"],
+    })
+    .refine((data) => data.novaSenha !== data.senhaAtual, {
+        message: "A nova senha deve ser diferente da atual",
+        path: ["novaSenha"],
+    });
+
+export type ChangePasswordPayload = z.infer<typeof changePasswordSchema>;

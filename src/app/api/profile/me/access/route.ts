@@ -1,34 +1,20 @@
-import { listEnabledResourcesForUser } from "@/src/infra/modules/courses/course-admin.service";
-import { COURSE_RESOURCES } from "@/src/infra/modules/courses/courses.schema";
+import { authOptions } from "@/src/app/api/auth/[...nextauth]/route";
+import { getMyCourseAccess } from "@/src/infra/modules/profile/me/profile-me.service";
+import { UnauthorizedError } from "@/src/lib/errors/AppError";
+import { handleError } from "@/src/lib/errors/errorHandler";
 import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
-
-import { authOptions } from "../../../auth/[...nextauth]/route";
 
 export async function GET() {
     try {
         const session = await getServerSession(authOptions);
-        if (!session) {
-            return NextResponse.json({ message: "Não autenticado" }, { status: 401 });
+        if (!session?.user?.id) {
+            throw new UnauthorizedError("Não autenticado");
         }
 
-        const enabled = await listEnabledResourcesForUser(session.user.id);
-        const enabledSet = new Set<string>(enabled);
-
-        return NextResponse.json(
-            {
-                data: {
-                    enabled,
-                    all: COURSE_RESOURCES.map((resource) => ({
-                        recurso: resource,
-                        liberado: enabledSet.has(resource),
-                    })),
-                },
-            },
-            { status: 200 }
-        );
+        const data = await getMyCourseAccess(session.user.id);
+        return NextResponse.json({ data }, { status: 200 });
     } catch (error) {
-        console.error("[GET /api/profile/me/access]", error);
-        return NextResponse.json({ message: "Erro interno" }, { status: 500 });
+        return handleError(error);
     }
 }
