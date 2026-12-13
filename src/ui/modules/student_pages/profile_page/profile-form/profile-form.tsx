@@ -1,4 +1,4 @@
-import { CourseRegisterType } from "@/src/ui/forms/schemas/course-registration-schema";
+import { ProfileFormValues } from "@/src/ui/forms/schemas/course-registration-schema";
 
 import { EditModeBar } from "../edit_card";
 import { ProfileCard } from "../profile_card";
@@ -8,7 +8,7 @@ type ProfileFormProps = {
     isEditing: boolean;
     isSaving: boolean;
     isBlur: boolean;
-    formDataValues: CourseRegisterType;
+    formDataValues: ProfileFormValues;
     matricula: string;
     control: any;
     register: any;
@@ -18,7 +18,6 @@ type ProfileFormProps = {
     onToggleBlur: () => void;
     onEdit: () => void;
     onMatriculaChange: (value: string) => void;
-    onCepBlur: (cep: string) => void;
     isOtherDeficiency: boolean;
 };
 
@@ -36,7 +35,6 @@ export function ProfileForm({
     onToggleBlur,
     onEdit,
     onMatriculaChange,
-    onCepBlur,
     isOtherDeficiency,
 }: ProfileFormProps) {
     return (
@@ -64,7 +62,6 @@ export function ProfileForm({
                         errors={errors}
                         onToggleBlur={onToggleBlur}
                         onMatriculaChange={onMatriculaChange}
-                        onCepBlur={onCepBlur}
                         isOtherDeficiency={isOtherDeficiency}
                     />
                 </form>
@@ -78,7 +75,6 @@ export function ProfileForm({
                     errors={errors}
                     onToggleBlur={onToggleBlur}
                     onMatriculaChange={onMatriculaChange}
-                    onCepBlur={onCepBlur}
                     isOtherDeficiency={isOtherDeficiency}
                 />
             )}

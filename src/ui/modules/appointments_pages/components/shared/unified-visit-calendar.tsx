@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type { CalendarEvent } from "@/src/infra/modules/calendar/calendar-mock";
 import { Button } from "@/src/ui/components/ui/button";
 import { VisitAvailability } from "@/src/ui/lib/visit-requests-api";
+import type { CalendarEvent } from "@/src/ui/lib/visit-types";
 import { format, getDay, isSameDay, isSameMonth, isToday, isWeekend, parse, startOfWeek } from "date-fns";
 import { ptBR } from "date-fns/locale/pt-BR";
 import { ChevronLeft, ChevronRight } from "lucide-react";

@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { VisitRequest } from "@/src/infra/modules/professor/agenda-visitas-mock";
 import {
     Dialog,
     DialogContent,
@@ -17,6 +16,7 @@ import {
     apiMarkDocumentationIncomplete,
     apiSendToIfal,
 } from "@/src/ui/lib/visit-requests-api";
+import { VisitRequest } from "@/src/ui/lib/visit-types";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale/pt-BR";
 import { CheckCircle2, ChevronRight, Download, FileCheck, MailCheck, ShieldCheck, ShieldX } from "lucide-react";

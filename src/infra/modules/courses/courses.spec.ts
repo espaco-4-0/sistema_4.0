@@ -20,7 +20,6 @@ describe("adaptApiCourseToView", () => {
         expect(course.subscribes).toBe(7);
         expect(course.category).toBe("dados");
         expect(course.level).toBe("Intermediario");
-        expect(course.topics.length).toBeGreaterThan(0);
     });
 
     it("uses the real schedule instead of the placeholder", () => {

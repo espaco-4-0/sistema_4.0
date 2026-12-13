@@ -3,13 +3,12 @@ import { Input } from "@/src/ui/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/src/ui/components/ui/select";
 import {
     DEFICIENCY_OPTIONS,
-    RG_ISSUER_OPTIONS,
     affiliationIfalOptions,
     educationOptions,
     raceOptions,
-    type CourseRegisterType,
+    type ProfileFormValues,
 } from "@/src/ui/forms/schemas/course-registration-schema";
-import { Controller, type Control, type UseFormRegister } from "react-hook-form";
+import { Controller, type UseFormRegister } from "react-hook-form";
 import { IMaskInput } from "react-imask";
 
 import {
@@ -23,7 +22,7 @@ const maskInputClass = baseMaskInputClass + " h-10 mt-1";
 
 export type FieldConfig = {
     label: string;
-    name: keyof CourseRegisterType;
+    name: keyof ProfileFormValues;
     placeholder: string;
     type?: "masked" | "select" | "date" | "email" | "number";
     mask?: string;
@@ -32,7 +31,6 @@ export type FieldConfig = {
     options?: readonly string[];
     formatLabel?: (val: string) => string;
     onBlurTrigger?: boolean;
-    useCepBlur?: boolean;
     valueAsNumber?: boolean;
     colSpan?: number;
 };
@@ -72,58 +70,6 @@ export const fieldConfigs: Record<string, FieldConfig[]> = {
             onBlurTrigger: true,
         },
     ],
-    documentation: [
-        {
-            label: "CPF (Número)",
-            name: "cpf",
-            type: "masked",
-            mask: "000.000.000-00",
-            placeholder: "000.000.000-00",
-        },
-        {
-            label: "RG (Número)",
-            name: "rg",
-            type: "masked",
-            mask: "00000000000000",
-            unmask: true,
-            lazy: true,
-            placeholder: "Ex: 1234567",
-        },
-        {
-            label: "Órgão Expedidor",
-            name: "consignorOrgan",
-            type: "select",
-            options: RG_ISSUER_OPTIONS,
-            placeholder: "Selecione o órgão",
-            onBlurTrigger: true,
-        },
-        {
-            label: "Data de Expedição",
-            name: "consignorDate",
-            type: "date",
-            placeholder: "Selecione a data de expedição",
-        },
-    ],
-    address: [
-        {
-            label: "CEP",
-            name: "cep",
-            type: "masked",
-            mask: "00000-000",
-            placeholder: "00000-000",
-            useCepBlur: true,
-        },
-        {
-            label: "Número",
-            name: "houseNumber",
-            type: "number",
-            placeholder: "Ex: 123",
-            valueAsNumber: true,
-        },
-        { label: "Rua", name: "road", placeholder: "Ex: Av. Fernandes Lima", colSpan: 2 },
-        { label: "Bairro", name: "neighborhood", placeholder: "Ex: Farol" },
-        { label: "Cidade", name: "city", placeholder: "Ex: Maceió" },
-    ],
     education: [
         {
             label: "Escolaridade",
@@ -153,7 +99,7 @@ export const ControlledField = ({ type, control, name, onBlurCallback, ...props 
         name={name}
         control={control}
         render={({ field }) => {
-            const { useCepBlur, ...fieldProps } = props;
+            const fieldProps = props;
             const handleBlur = () => {
                 field.onBlur();
                 onBlurCallback?.(field.value);
@@ -208,7 +154,7 @@ export const ControlledField = ({ type, control, name, onBlurCallback, ...props 
     />
 );
 
-export const getFieldRegister = (f: FieldConfig, register: UseFormRegister<CourseRegisterType>) => {
+export const getFieldRegister = (f: FieldConfig, register: UseFormRegister<ProfileFormValues>) => {
     if (f.type === "number") return register(f.name, { valueAsNumber: true });
     if (f.type) return undefined;
     return register(f.name);

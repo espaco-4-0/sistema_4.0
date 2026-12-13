@@ -24,6 +24,7 @@ export interface OverviewData {
     metrics: {
         students: MetricWithTrend;
         activeProjects: MetricWithTrend;
+        professors: { total: number };
         attendanceRate: { percent: number; confirmed: number; total: number };
         pending: { total: number };
     };

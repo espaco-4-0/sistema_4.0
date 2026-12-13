@@ -2,8 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Tabs, TabsList, TabsPanel, TabsPanels, TabsTab } from "@/src/components/animate-ui/components/base/tabs";
-import type { CalendarEvent } from "@/src/infra/modules/calendar/calendar-mock";
-import { VisitRequest } from "@/src/infra/modules/professor/agenda-visitas-mock";
 import { Switch } from "@/src/ui/components/ui/switch";
 import { buildUnifiedCalendarEvents } from "@/src/ui/lib/unified-calendar-events";
 import {
@@ -13,6 +11,8 @@ import {
     saveDateRule,
     saveWeekdayRules,
 } from "@/src/ui/lib/visit-requests-api";
+import type { CalendarEvent } from "@/src/ui/lib/visit-types";
+import { VisitRequest } from "@/src/ui/lib/visit-types";
 import { eachDayOfInterval, format, isSameDay } from "date-fns";
 import { CalendarRange, ClipboardCheck, ClipboardList, Clock3, MapPin } from "lucide-react";
 import { useSession } from "next-auth/react";

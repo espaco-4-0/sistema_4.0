@@ -1,6 +1,6 @@
 "use client";
 
-import { viewTitles } from "@/src/infra/modules/professor/header-mock";
+import { viewTitles } from "@/src/ui/modules/teacher_pages/navigation/view-titles";
 import { Home } from "lucide-react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
