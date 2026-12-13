@@ -8,7 +8,7 @@ import {
     sendRequestConfirmationToApplicant,
 } from "@/src/lib/email";
 import { AppError, ConflictError, NotFoundError, ValidationError } from "@/src/lib/errors/AppError";
-import { getSignedDownloadUrl, uploadVisitDocument } from "@/src/lib/supabase-server";
+import { getVisitDocumentUrl, saveVisitDocument } from "@/src/lib/storage/visit-documents";
 import { buildHolidayMap, getHolidayNameSafe } from "@/src/lib/visits/holiday-utils";
 import { hhmmToMinutes } from "@/src/lib/visits/slots";
 
@@ -272,7 +272,7 @@ export async function createVisitFromFormData(formData: FormData) {
     for (const file of files) {
         if (!(file instanceof File) || file.size === 0) continue;
         try {
-            const storagePath = await uploadVisitDocument(visit.id, file);
+            const storagePath = await saveVisitDocument(visit.id, file);
             documentosData.push({
                 fileName: file.name,
                 fileType: file.type || "application/octet-stream",
@@ -512,5 +512,5 @@ export async function getVisitDocumentDownloadUrl(docId: number) {
         throw new NotFoundError("Documento", String(docId));
     }
 
-    return await getSignedDownloadUrl(doc.storagePath);
+    return await getVisitDocumentUrl(doc.storagePath);
 }
