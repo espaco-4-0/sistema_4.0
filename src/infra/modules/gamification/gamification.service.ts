@@ -81,6 +81,19 @@ export async function listBadges() {
     });
 }
 
+export async function listPublicBadges() {
+    const badges = await listBadges();
+
+    return badges.map((badge) => ({
+        id: badge.id,
+        name: badge.name,
+        description: badge.description,
+        iconUrl: badge.iconUrl,
+        points: badge.points,
+        totalEarned: badge._count.userBadges,
+    }));
+}
+
 export async function grantXp(userId: string, xpDelta: number, pointsDelta = xpDelta) {
     const current = await prisma.gamification.findUnique({ where: { userId } });
     const xp = Math.max(0, (current?.xp ?? 0) + xpDelta);

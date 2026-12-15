@@ -1,5 +1,7 @@
+import { Prisma } from "@/src/generated/prisma/client";
 import { BadgeCriteria, GamificationEvent } from "@/src/generated/prisma/enums";
 import { prisma } from "@/src/infra/data/prisma";
+import { ConflictError, NotFoundError, ValidationError } from "@/src/lib/errors/AppError";
 
 import { grantXp } from "./gamification.service";
 
@@ -173,16 +175,23 @@ export async function createBadge(data: {
     criteriaValue?: number | null;
     isActive?: boolean;
 }) {
-    return prisma.badge.create({
-        data: {
-            name: data.name,
-            description: data.description ?? null,
-            points: data.points,
-            criteria: data.criteria,
-            criteriaValue: data.criteria === "MANUAL" ? null : (data.criteriaValue ?? null),
-            isActive: data.isActive ?? true,
-        },
-    });
+    try {
+        return await prisma.badge.create({
+            data: {
+                name: data.name,
+                description: data.description ?? null,
+                points: data.points,
+                criteria: data.criteria,
+                criteriaValue: data.criteria === "MANUAL" ? null : (data.criteriaValue ?? null),
+                isActive: data.isActive ?? true,
+            },
+        });
+    } catch (err) {
+        if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+            throw new ConflictError("Já existe uma badge com esse nome");
+        }
+        throw err;
+    }
 }
 
 export async function updateBadge(
@@ -196,30 +205,55 @@ export async function updateBadge(
         isActive: boolean;
     }>
 ) {
-    return prisma.badge.update({
-        where: { id },
-        data: {
-            ...(data.name !== undefined && { name: data.name }),
-            ...(data.description !== undefined && { description: data.description }),
-            ...(data.points !== undefined && { points: data.points }),
-            ...(data.criteria !== undefined && { criteria: data.criteria }),
-            ...(data.criteriaValue !== undefined && { criteriaValue: data.criteriaValue }),
-            ...(data.isActive !== undefined && { isActive: data.isActive }),
-        },
-    });
+    if (!id?.trim()) {
+        throw new ValidationError("ID inválido");
+    }
+
+    try {
+        return await prisma.badge.update({
+            where: { id },
+            data: {
+                ...(data.name !== undefined && { name: data.name }),
+                ...(data.description !== undefined && { description: data.description }),
+                ...(data.points !== undefined && { points: data.points }),
+                ...(data.criteria !== undefined && { criteria: data.criteria }),
+                ...(data.criteriaValue !== undefined && { criteriaValue: data.criteriaValue }),
+                ...(data.isActive !== undefined && { isActive: data.isActive }),
+            },
+        });
+    } catch (err) {
+        if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2025") {
+            throw new NotFoundError("Badge", id);
+        }
+        if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+            throw new ConflictError("Já existe uma badge com esse nome");
+        }
+        throw err;
+    }
 }
 
 export async function deleteBadge(id: string) {
-    await prisma.badge.delete({ where: { id } });
+    if (!id?.trim()) {
+        throw new ValidationError("ID inválido");
+    }
+
+    try {
+        await prisma.badge.delete({ where: { id } });
+    } catch (err) {
+        if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2025") {
+            throw new NotFoundError("Badge", id);
+        }
+        throw err;
+    }
 }
 
 /** Atribuição manual pela professora, para badges de critério MANUAL. */
 export async function grantBadgeManually(userId: string, badgeId: string) {
     const badge = await prisma.badge.findUnique({ where: { id: badgeId } });
-    if (!badge) throw new Error("Badge não encontrada");
+    if (!badge) throw new NotFoundError("Badge", badgeId);
 
     const existente = await prisma.userBadge.findUnique({ where: { userId_badgeId: { userId, badgeId } } });
-    if (existente) throw new Error("O aluno já possui esta badge");
+    if (existente) throw new ConflictError("O aluno já possui esta badge");
 
     const criada = await prisma.userBadge.create({ data: { userId, badgeId } });
 

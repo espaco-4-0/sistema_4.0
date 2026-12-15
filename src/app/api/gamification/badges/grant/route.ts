@@ -1,6 +1,8 @@
 import { getAuthenticatedUser, requireRole } from "@/lib/auth-helpers";
 import { grantBadgeSchema } from "@/src/infra/modules/gamification/gamification.schema";
 import { grantBadgeManually } from "@/src/infra/modules/gamification/rules.service";
+import { ValidationError } from "@/src/lib/errors/AppError";
+import { handleError } from "@/src/lib/errors/errorHandler";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function POST(req: NextRequest) {
@@ -15,27 +17,14 @@ export async function POST(req: NextRequest) {
         try {
             body = await req.json();
         } catch {
-            return NextResponse.json({ message: "Body inválido" }, { status: 400 });
+            throw new ValidationError("Body inválido");
         }
 
-        const parsed = grantBadgeSchema.safeParse(body);
-        if (!parsed.success) {
-            return NextResponse.json(
-                { message: "Dados inválidos", errors: parsed.error.flatten().fieldErrors },
-                { status: 400 }
-            );
-        }
-
-        const granted = await grantBadgeManually(parsed.data.userId, parsed.data.badgeId);
+        const parsed = grantBadgeSchema.parse(body);
+        const granted = await grantBadgeManually(parsed.userId, parsed.badgeId);
 
         return NextResponse.json(granted, { status: 201 });
-    } catch (err) {
-        const message = err instanceof Error ? err.message : "Erro interno";
-
-        if (message.includes("não encontrada")) return NextResponse.json({ message }, { status: 404 });
-        if (message.includes("já possui")) return NextResponse.json({ message }, { status: 409 });
-
-        console.error("[POST /api/gamification/badges/grant]", err);
-        return NextResponse.json({ message: "Erro interno" }, { status: 500 });
+    } catch (error) {
+        return handleError(error);
     }
 }

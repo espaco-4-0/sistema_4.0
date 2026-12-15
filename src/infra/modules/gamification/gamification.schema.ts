@@ -38,5 +38,21 @@ export const grantBadgeSchema = z.object({
     badgeId: z.string().trim().min(1, "badgeId é obrigatório"),
 });
 
+export const MAX_LEADERBOARD_LIMIT = 50;
+
+export const leaderboardQuerySchema = z.object({
+    limit: z.preprocess(
+        (val) => (val === null || val === undefined || val === "" ? 10 : Number(val)),
+        z
+            .number({ message: `Parâmetro 'limit' deve estar entre 1 e ${MAX_LEADERBOARD_LIMIT}` })
+            .int(`Parâmetro 'limit' deve estar entre 1 e ${MAX_LEADERBOARD_LIMIT}`)
+            .min(1, `Parâmetro 'limit' deve estar entre 1 e ${MAX_LEADERBOARD_LIMIT}`)
+            .max(MAX_LEADERBOARD_LIMIT, `Parâmetro 'limit' deve estar entre 1 e ${MAX_LEADERBOARD_LIMIT}`)
+    ),
+});
+
 export type SaveRulesSchema = z.infer<typeof saveRulesSchema>;
 export type CreateBadgeSchema = z.infer<typeof createBadgeSchema>;
+export type PatchBadgeSchema = z.infer<typeof patchBadgeSchema>;
+export type GrantBadgeSchema = z.infer<typeof grantBadgeSchema>;
+export type LeaderboardQuerySchema = z.infer<typeof leaderboardQuerySchema>;

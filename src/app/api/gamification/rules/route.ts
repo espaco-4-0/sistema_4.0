@@ -1,6 +1,8 @@
 import { getAuthenticatedUser, requireRole } from "@/lib/auth-helpers";
 import { saveRulesSchema } from "@/src/infra/modules/gamification/gamification.schema";
 import { listRules, saveRules } from "@/src/infra/modules/gamification/rules.service";
+import { ValidationError } from "@/src/lib/errors/AppError";
+import { handleError } from "@/src/lib/errors/errorHandler";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function GET() {
@@ -12,9 +14,8 @@ export async function GET() {
         if (roleError) return roleError;
 
         return NextResponse.json({ data: await listRules() }, { status: 200 });
-    } catch (err) {
-        console.error("[GET /api/gamification/rules]", err);
-        return NextResponse.json({ message: "Erro interno" }, { status: 500 });
+    } catch (error) {
+        return handleError(error);
     }
 }
 
@@ -30,20 +31,13 @@ export async function PUT(req: NextRequest) {
         try {
             body = await req.json();
         } catch {
-            return NextResponse.json({ message: "Body inválido" }, { status: 400 });
+            throw new ValidationError("Body inválido");
         }
 
-        const parsed = saveRulesSchema.safeParse(body);
-        if (!parsed.success) {
-            return NextResponse.json(
-                { message: "Dados inválidos", errors: parsed.error.flatten().fieldErrors },
-                { status: 400 }
-            );
-        }
+        const parsed = saveRulesSchema.parse(body);
 
-        return NextResponse.json({ data: await saveRules(parsed.data.rules) }, { status: 200 });
-    } catch (err) {
-        console.error("[PUT /api/gamification/rules]", err);
-        return NextResponse.json({ message: "Erro interno" }, { status: 500 });
+        return NextResponse.json({ data: await saveRules(parsed.rules) }, { status: 200 });
+    } catch (error) {
+        return handleError(error);
     }
 }
